@@ -157,11 +157,11 @@
             <button type="button" class="secondary" onclick="abrirNuevoDisenoPropio()">🎨 Diseños AIHXO</button>
             <button type="button" class="secondary" onclick="setView('garments')">🧵 Prendas base</button>
             <button type="button" class="secondary" onclick="setView('coupons')">🎟️ Cupones</button>
-            <button type="button" class="secondary" onclick="gestionarCampanasWeb()">📣 Campañas y promociones</button>
+            <a class="secondary" href="https://aihxo.es/packs/" target="_blank" rel="noopener">🎁 Packs de regalo</a><button type="button" class="secondary" onclick="gestionarCampanasWeb()">📣 Campañas y promociones</button>
           </div>
         </div>
 
-        <form id="webAdminForm" style="display:grid;gap:14px;">
+        <div class="card" style="padding:18px;margin-bottom:14px;"><h3>Packs de sudadera</h3><p>Precios orientativos por pack, una impresión por prenda. Envío aparte.</p><p><b>PACK-SUDA-TAZA:</b> sin capucha 32,95 € (325 ml) o 35,95 € (450 ml); con capucha 37,95 € o 40,95 €.</p><p><b>PACK-SUDA-CAMISETA:</b> sin capucha 36,95 €; con capucha 41,95 €.</p><p class="muted">Registrar cada componente por separado en el pedido y comprobar disponibilidad. Los precios de la web todavía se mantienen en el código.</p><a href="https://aihxo.es/packs/" target="_blank" rel="noopener">Ver configurador de packs ↗</a></div><form id="webAdminForm" style="display:grid;gap:14px;">
           <div class="card" style="padding:18px;">
             <div class="section"><div><h3 style="margin:0;">1 · Cabecera / Hero</h3><div class="muted">Lo primero que ve el cliente.</div></div>${boolField('waHeroEnabled','Mostrar cabecera',cfg.hero.enabled)}</div>
             ${textField('waHeroMini','Línea superior',cfg.hero.mini)}
