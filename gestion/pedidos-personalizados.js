@@ -21,6 +21,7 @@
   let modelCache = [];
   let baseGarmentCache = [];
   let mugModelCache = [];
+  let stockModelCache = [];
   let customOrderCache = [];
   let lineSeq = 0;
 
@@ -35,14 +36,17 @@
           .select('id,manufacturer,model,garment_type,audience,sizes,colors,active')
           .eq('active', true).order('manufacturer').order('model')
       : null;
-    const [customResult, baseResult, mugsResult] = await Promise.all([
+    const [customResult, baseResult, mugsResult, stockResult] = await Promise.all([
       customQuery,
       baseQuery || Promise.resolve(null),
-      activeOnly ? supabaseClient.from('mug_models').select('id,name,color,size_label,sale_price,unit_cost').order('name') : Promise.resolve(null)
+      activeOnly ? supabaseClient.from('mug_models').select('id,name,color,size_label,sale_price,unit_cost').order('name') : Promise.resolve(null),
+      activeOnly ? supabaseClient.from('base_stock_items').select('id,garment_type,supplier,supplier_model,color,size,quantity,unit_cost').eq('active',true).order('supplier_model') : Promise.resolve(null)
     ]);
     if (customResult.error) throw customResult.error;
     if (baseResult?.error) throw baseResult.error;
     if (mugsResult?.error) throw mugsResult.error;
+    if (stockResult?.error) throw stockResult.error;
+    if (activeOnly) stockModelCache = (stockResult?.data || []).filter(x=>x.garment_type!=='Taza').map(x=>({...x,id:'stock:'+x.id,source:'stock',sourceId:x.id,brand:x.supplier,name:x.supplier_model,sizes:[x.size],colors:[x.color],variants:[]}));
     if (activeOnly) mugModelCache = mugsResult?.data || [];
     modelCache = customResult.data || [];
     if (activeOnly) {
@@ -69,6 +73,7 @@
 
   function selectedOrderModel(value) {
     const id = String(value || '');
+    if (id.startsWith('stock:')) return stockModelCache.find(m=>m.id===id)||null;
     if (id.startsWith('base:')) return baseGarmentCache.find(m => m.id === id) || null;
     if (id.startsWith('mug:')) {
       const mug = mugModelCache.find(m => m.id === id.slice(4));
@@ -82,8 +87,9 @@
 
   function orderModelOptions(selected = '') {
     const raw = String(selected || '');
-    const wanted = raw && !raw.startsWith('base:') && !raw.startsWith('custom:')
+    const wanted = raw && !/^(base|custom|mug|stock):/.test(raw)
       ? 'custom:' + raw : raw;
+    const stockOptions = stockModelCache.map(m=>'<option value="'+E(m.id)+'" '+(wanted===m.id?'selected':'')+'>'+E([m.garment_type,m.name,m.size,m.color,'Disponible: '+m.quantity].join(' · '))+'</option>').join('');
     const baseOptions = baseGarmentCache.map(m =>
       `<option value="${E(m.id)}" ${wanted===m.id?'selected':''}>${E([m.garment_type,m.brand,m.name,m.audience].filter(Boolean).join(' · '))}</option>`
     ).join('');
@@ -93,6 +99,7 @@
       return `<option value="${E(value)}" ${wanted===value?'selected':''}>${E(modelLabel(m))}</option>`;
     }).join('');
     return '<option value="">— Selecciona modelo —</option>' +
+      (stockOptions ? '<optgroup label="Inventario general">'+stockOptions+'</optgroup>' : '') +
       (baseOptions ? '<optgroup label="Prendas base">' + baseOptions + '</optgroup>' : '') +
       (customOptions ? '<optgroup label="Modelos de personalización">' + customOptions + '</optgroup>' : '') +
       (mugOptions ? '<optgroup label="Tazas para sublimación">' + mugOptions + '</optgroup>' : '');
@@ -329,7 +336,7 @@
       <div class="field">
         <label>Modelo de artículo *</label>
         <select class="co-model" required onchange="actualizarModeloLineaPersonalizada(this)">
-          ${orderModelOptions(prefill.mug_model_id ? 'mug:' + prefill.mug_model_id : prefill.garment_id ? 'base:' + prefill.garment_id : prefill.custom_model_id)}
+          ${orderModelOptions(prefill.base_stock_item_id ? 'stock:' + prefill.base_stock_item_id : prefill.mug_model_id ? 'mug:' + prefill.mug_model_id : prefill.garment_id ? 'base:' + prefill.garment_id : prefill.custom_model_id)}
         </select>
       </div>
 
@@ -348,7 +355,7 @@
 
       <div class="formgrid">
         <div class="field">
-          <label>Talla</label>
+          <label>Talla, medidas o capacidad</label>
           <input class="co-size" list="co-size-list-${id}" value="${E(prefill.size || '')}" placeholder="Ej. M, 12, 7/8">
           <datalist id="co-size-list-${id}"></datalist>
         </div>
@@ -400,7 +407,7 @@
       }
     });
 
-    if (prefill.custom_model_id || prefill.garment_id || prefill.mug_model_id) {
+    if (prefill.base_stock_item_id || prefill.custom_model_id || prefill.garment_id || prefill.mug_model_id) {
       actualizarModeloLineaPersonalizada(wrap.querySelector('.co-model'), prefill.garment_variant || '');
     }
     renumerarLineasPersonalizadas();
@@ -443,6 +450,13 @@
     }
 
     fillLineLists(line, m, wantedVariant || variant.value);
+    line.querySelector('.co-size').readOnly = m?.source === 'stock';
+    line.querySelector('.co-color').readOnly = m?.source === 'stock';
+    if (m?.source === 'stock') {
+      line.querySelector('.co-size').value=m.size||'';
+      line.querySelector('.co-color').value=m.color||'';
+      line.querySelector('.co-cost').value=N(m.unit_cost).toFixed(2);
+    }
     if (m?.source === 'mug') {
       line.querySelector('.co-size').value = m.size_label || '';
       line.querySelector('.co-color').value = m.color || '';
@@ -669,6 +683,7 @@
         _line: line,
         line_no: index + 1,
         personalization_name: line.querySelector('.co-personalization').value.trim() || 'Personalización',
+        ...(model?.source === 'stock' ? {base_stock_item_id:model.sourceId} : {}),
         custom_model_id: model?.source === 'custom' ? model.sourceId : null,
         mug_model_id: model?.source === 'mug' ? model.sourceId : null,
         garment_id: model?.source === 'base' ? model.sourceId : null,
@@ -740,11 +755,16 @@
 
     if (!customerName) { toast('Indica el cliente'); return; }
     if (!lines.length) { toast('Añade al menos un artículo'); return; }
-    if (lines.some(x => !(x.custom_model_id || x.garment_id || x.mug_model_id) || !x.garment_model)) {
+    if (lines.some(x => !(x.base_stock_item_id || x.custom_model_id || x.garment_id || x.mug_model_id) || !x.garment_model)) {
       toast('Selecciona un modelo en todos los artículos');
       return;
     }
 
+    const requiredStock = new Map();
+    for (const x of lines) if(x.base_stock_item_id) requiredStock.set(x.base_stock_item_id,(requiredStock.get(x.base_stock_item_id)||0)+x.quantity);
+    const shortages=[...requiredStock].filter(([id,q])=>q>Number(stockModelCache.find(m=>m.sourceId===id)?.quantity||0));
+    if(shortages.length&&!confirm('Hay artículos sin existencias suficientes. ¿Guardar el pedido pendiente de aprovisionamiento?'))return;
+    if(requiredStock.size&&!confirm('Se vincularán referencias de inventario, pero todavía no se reservarán ni descontarán automáticamente. ¿Continuar?'))return;
     btn.disabled = true;
     btn.textContent = 'GUARDANDO...';
     let createdOrder = null;
