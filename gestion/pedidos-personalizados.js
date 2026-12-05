@@ -983,6 +983,7 @@
             <div style="margin-top:10px;"><span class="muted">Personalización</span><br><b>${E(i.personalization_name || '—')}</b></div>
             ${i.base_stock_item_id ? `<div style="border-top:1px solid #e5e9f0;padding-top:10px;margin-top:12px"><b>Inventario: ${allocationError?'No disponible':allocations[i.id]?.returned_at?'Devuelto':allocations[i.id]?'Asignado':'Pendiente de asignar'}</b>
             ${allocationError?'':allocations[i.id]?.returned_at?'':allocations[i.id]? `<button type="button" class="secondary small" onclick="aihxoLineStock(this,'${E(id)}','${E(i.id)}',true)">Devolver material sin personalizar</button>`:`<button type="button" class="secondary small" onclick="aihxoLineStock(this,'${E(id)}','${E(i.id)}',false)">Asignar material</button>`}</div>` : ''}
+            <button type="button" class="secondary small" onclick="aihxoExportWorkshopJob('${E(id)}','${E(i.id)}')">Exportar a Cuaderno de Taller</button>
             ${i.mug_model_id ? `<div class="muted" style="margin-top:8px;">Ficha de sublimación vinculada</div>` : ''}
              ${i.notes ? `<div class="muted" style="margin-top:8px;">${E(i.notes)}</div>` : ''}
             ${byItem[i.id]?.length ? `<div style="display:grid;gap:6px;margin-top:10px;">${byItem[i.id].map(f=>`<a class="secondary" href="${E(f.signed_url)}" target="_blank" rel="noopener">📎 ${E(f.file_name)}</a>`).join('')}</div>` : ''}
@@ -1006,6 +1007,14 @@
     `;
   };
 
+  window.aihxoExportWorkshopJob=async function(orderId,lineId){
+    try{
+      const [o,l]=await Promise.all([supabaseClient.from('orders').select('id,order_number').eq('id',orderId).single(),supabaseClient.from('custom_order_items').select('id,order_id,garment_type,garment_model,size,color,quantity,personalization_name,personalization_area').eq('id',lineId).eq('order_id',orderId).single()]);
+      if(o.error||l.error)throw o.error||l.error;
+      const x=l.data,payload={schema:'aihxo-gestion-job-v1',order_id:o.data.id,order_number:o.data.order_number,line_id:x.id,family:x.garment_type,model:x.garment_model,size:x.size,color:x.color,quantity:x.quantity,personalization:x.personalization_name,area:x.personalization_area};
+      const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='AIHXO-Taller-'+String(o.data.order_number||'pedido').replace(/[^a-zA-Z0-9_-]/g,'-')+'-'+x.id.slice(0,8)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch(e){toast('No se pudo exportar: '+e.message);}
+  };
   window.aihxoLineStock = async function(button,orderId,lineId,returning){
     if(button.disabled)return;
     let reason='';
