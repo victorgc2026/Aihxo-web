@@ -764,7 +764,7 @@
     for (const x of lines) if(x.base_stock_item_id) requiredStock.set(x.base_stock_item_id,(requiredStock.get(x.base_stock_item_id)||0)+x.quantity);
     const shortages=[...requiredStock].filter(([id,q])=>q>Number(stockModelCache.find(m=>m.sourceId===id)?.quantity||0));
     if(shortages.length&&!confirm('Hay artículos sin existencias suficientes. ¿Guardar el pedido pendiente de aprovisionamiento?'))return;
-    if(requiredStock.size&&!confirm('Se vincularán referencias de inventario, pero todavía no se reservarán ni descontarán automáticamente. ¿Continuar?'))return;
+    if(requiredStock.size&&!confirm('Se vincularán referencias de inventario. Podrás asignar material después desde la ficha del pedido. ¿Continuar?'))return;
     btn.disabled = true;
     btn.textContent = 'GUARDANDO...';
     let createdOrder = null;
@@ -912,6 +912,10 @@
     const byItem = {};
     fileRows.forEach(f => (byItem[f.item_id || 'general'] ||= []).push(f));
     const allItems = items || [];
+    const linkedIds=allItems.filter(x=>x.base_stock_item_id).map(x=>x.id);
+    let allocations={},allocationError=false;
+    if(linkedIds.length){const result=await supabaseClient.from('custom_order_stock_allocations').select('*').in('line_id',linkedIds);allocationError=!!result.error;for(const a of result.data||[])allocations[a.line_id]=a;}
+
 
     $('#drawer').classList.remove('hidden');
     $('#drawerBody').innerHTML = `
@@ -977,6 +981,8 @@
               <div><span class="muted">Zona</span><br><b>${E(i.personalization_area || '—')}</b></div>
             </div>
             <div style="margin-top:10px;"><span class="muted">Personalización</span><br><b>${E(i.personalization_name || '—')}</b></div>
+            ${i.base_stock_item_id ? `<div style="border-top:1px solid #e5e9f0;padding-top:10px;margin-top:12px"><b>Inventario: ${allocationError?'No disponible':allocations[i.id]?.returned_at?'Devuelto':allocations[i.id]?'Asignado':'Pendiente de asignar'}</b>
+            ${allocationError?'':allocations[i.id]?.returned_at?'':allocations[i.id]? `<button type="button" class="secondary small" onclick="aihxoLineStock(this,'${E(id)}','${E(i.id)}',true)">Devolver material sin personalizar</button>`:`<button type="button" class="secondary small" onclick="aihxoLineStock(this,'${E(id)}','${E(i.id)}',false)">Asignar material</button>`}</div>` : ''}
             ${i.mug_model_id ? `<div class="muted" style="margin-top:8px;">Ficha de sublimación vinculada</div>` : ''}
              ${i.notes ? `<div class="muted" style="margin-top:8px;">${E(i.notes)}</div>` : ''}
             ${byItem[i.id]?.length ? `<div style="display:grid;gap:6px;margin-top:10px;">${byItem[i.id].map(f=>`<a class="secondary" href="${E(f.signed_url)}" target="_blank" rel="noopener">📎 ${E(f.file_name)}</a>`).join('')}</div>` : ''}
@@ -1000,6 +1006,21 @@
     `;
   };
 
+  window.aihxoLineStock = async function(button,orderId,lineId,returning){
+    if(button.disabled)return;
+    let reason='';
+    if(returning){
+      if(!confirm('¿Confirmas que todas las unidades están sin personalizar y son aptas para volver al almacén?'))return;
+      reason=(prompt('Motivo de devolución')||'').trim();if(!reason)return;
+    }else if(!confirm('¿Asignar y descontar las unidades de este artículo?'))return;
+    button.disabled=true;
+    try{
+      const r=returning?await supabaseClient.rpc('workshop_return_order_line',{p_line:lineId,p_reason:reason}):await supabaseClient.rpc('workshop_allocate_order_line',{p_line:lineId});
+      if(r.error)throw r.error;
+      toast(String(r.data||'Operación completada'));
+      await loadAll();await abrirPedidoPersonalizado(orderId);
+    }catch(err){toast('No se pudo completar: '+(err.message||err));}finally{button.disabled=false;}
+  };
   window.guardarCabeceraPedidoPersonalizado = async function(id) {
     const patch = {
       status: $('#codStatus').value,
