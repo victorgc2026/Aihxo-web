@@ -21,7 +21,7 @@ create policy workshop_purchase_access on public.workshop_purchase_material_line
 using (exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce((select auth.jwt())->>'email',''))))
 with check (exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce((select auth.jwt())->>'email',''))));
 create index workshop_purchase_material_idx on public.workshop_purchase_material_lines(material_id);
-create function aihxo_workshop_private.workshop_receive_material_line(p_line uuid) returns text language plpgsql security definer set search_path='' as $
+create function aihxo_workshop_private.workshop_receive_material_line(p_line uuid) returns text language plpgsql security definer set search_path='' as $$
 declare l public.workshop_purchase_material_lines%rowtype; q numeric;
 begin
  if auth.uid() is null or not exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce(auth.jwt()->>'email',''))) then raise exception 'Acceso no autorizado' using errcode='42501'; end if;
