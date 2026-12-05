@@ -912,6 +912,20 @@
     const byItem = {};
     fileRows.forEach(f => (byItem[f.item_id || 'general'] ||= []).push(f));
     const allItems = items || [];
+    const workshopPhases=['Diseño','Preparación del archivo','Impresión','Transferencia o sublimación','Control de calidad','Embalaje','Entrega'];
+    let workshopStatus={},workshopError=false;
+    if(allItems.length){
+      const r=await supabaseClient.from('workshop_order_line_status').select('*').in('line_id',allItems.map(x=>x.id));
+      workshopError=!!r.error;
+      for(const s of r.data||[])workshopStatus[s.line_id]=s;
+    }
+    const workshopHtml=i=>{
+      if(workshopError)return '<p class="muted">Seguimiento de Taller no disponible.</p>';
+      const s=workshopStatus[i.id];
+      if(!s)return '<p class="muted">Sin estado importado de Taller.</p>';
+      const done=workshopPhases.filter(k=>['Terminado','Entregado'].includes(s.phases?.[k])).length;
+      return '<div style="padding:10px 0"><b>Taller: '+E(s.state)+'</b><p>Resultado: '+E(s.result)+' · '+done+'/'+workshopPhases.length+' fases completadas</p><progress max="7" value="'+done+'" style="width:100%"></progress><details><summary>Ver fases</summary>'+workshopPhases.map(k=>'<div>'+E(k)+' · '+E(s.phases?.[k]||'Sin registrar')+'</div>').join('')+'</details><small>Actualización: '+E(new Date(s.source_updated_at).toLocaleString('es-ES'))+'</small></div>';
+    };
     const linkedIds=allItems.filter(x=>x.base_stock_item_id).map(x=>x.id);
     let allocations={},allocationError=false;
     if(linkedIds.length){const result=await supabaseClient.from('custom_order_stock_allocations').select('*').in('line_id',linkedIds);allocationError=!!result.error;for(const a of result.data||[])allocations[a.line_id]=a;}
@@ -983,6 +997,8 @@
             <div style="margin-top:10px;"><span class="muted">Personalización</span><br><b>${E(i.personalization_name || '—')}</b></div>
             ${i.base_stock_item_id ? `<div style="border-top:1px solid #e5e9f0;padding-top:10px;margin-top:12px"><b>Inventario: ${allocationError?'No disponible':allocations[i.id]?.returned_at?'Devuelto':allocations[i.id]?'Asignado':'Pendiente de asignar'}</b>
             ${allocationError?'':allocations[i.id]?.returned_at?'':allocations[i.id]? `<button type="button" class="secondary small" onclick="aihxoLineStock(this,'${E(id)}','${E(i.id)}',true)">Devolver material sin personalizar</button>`:`<button type="button" class="secondary small" onclick="aihxoLineStock(this,'${E(id)}','${E(i.id)}',false)">Asignar material</button>`}</div>` : ''}
+            ${workshopHtml(i)}
+            <label style="display:block;margin:8px 0">Importar estado de Taller <input type="file" accept=".json,application/json" onchange="aihxoImportWorkshopStatus(this,'${E(id)}','${E(i.id)}')"></label>
             <button type="button" class="secondary small" onclick="aihxoExportWorkshopJob('${E(id)}','${E(i.id)}')">Exportar a Cuaderno de Taller</button>
             ${i.mug_model_id ? `<div class="muted" style="margin-top:8px;">Ficha de sublimación vinculada</div>` : ''}
              ${i.notes ? `<div class="muted" style="margin-top:8px;">${E(i.notes)}</div>` : ''}
@@ -1007,6 +1023,20 @@
     `;
   };
 
+  window.aihxoImportWorkshopStatus=async function(input,orderId,lineId){
+    const file=input.files?.[0];if(!file)return;input.disabled=true;
+    try{
+      if(file.size>65536)throw Error('Archivo demasiado grande');
+      const x=JSON.parse(await file.text());
+      const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+      if(!x||x.schema!=='aihxo-taller-status-v1'||x.order_id!==orderId||x.line_id!==lineId||!uuid(x.job_id))throw Error('El archivo no corresponde a este artículo');
+      if(!['Pendiente','En curso','Bloqueado','Terminado','Entregado'].includes(x.state)||!['Pendiente','Aprobado','Rechazado','Mejorable'].includes(x.result)||!Number.isFinite(Date.parse(x.updated_at))||!x.phases||typeof x.phases!=='object'||Array.isArray(x.phases))throw Error('Estado de Taller no válido');
+      if(!confirm('¿Importar el estado '+x.state+' y resultado '+x.result+' de este artículo? No modificará el estado comercial ni el stock.'))return;
+      const r=await supabaseClient.rpc('workshop_import_line_status',{p_order:orderId,p_line:lineId,p_job:x.job_id,p_updated:x.updated_at,p_state:x.state,p_result:x.result,p_phases:x.phases});
+      if(r.error)throw r.error;
+      toast(String(r.data));await abrirPedidoPersonalizado(orderId);
+    }catch(e){toast('No se pudo importar: '+e.message);}finally{input.value='';input.disabled=false;}
+  };
   window.aihxoExportWorkshopJob=async function(orderId,lineId){
     try{
       const [o,l]=await Promise.all([supabaseClient.from('orders').select('id,order_number').eq('id',orderId).single(),supabaseClient.from('custom_order_items').select('id,order_id,garment_type,garment_model,size,color,quantity,personalization_name,personalization_area').eq('id',lineId).eq('order_id',orderId).single()]);
