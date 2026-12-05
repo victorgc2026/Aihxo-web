@@ -4,7 +4,7 @@
  const E=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
  const EUR=v=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(N(v));
  const normSearch=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const itemLabel=i=>`${i._virtual?'🆕 ':''}${i.supplier_model||i.supplier||'Prenda'} · ${i.size||''} · ${i.color||''}`;
+ const itemLabel=i=>`${i._virtual?'🆕 ':''}${i.garment_type?i.garment_type+' · ':''}${i.supplier_model||i.supplier||'Producto'} · ${i.size||''} · ${i.color||''}`;
 
  const clean=v=>String(v??'').trim();
  const lower=v=>clean(v).toLowerCase();
@@ -301,13 +301,13 @@
      if(typeof window.aihxoPurchaseStockOptions==='function'){
        items=await window.aihxoPurchaseStockOptions();
      }else{
-       const stockRes=await supabaseClient.from('base_stock_items').select('id,supplier,supplier_model,size,color,unit_cost').order('supplier_model').order('size').order('color');
+       const stockRes=await supabaseClient.from('base_stock_items').select('id,supplier,supplier_model,size,color,unit_cost,garment_type').order('supplier_model').order('size').order('color');
        if(stockRes.error) throw stockRes.error;
        items=stockRes.data||[];
      }
    }catch(error){
      console.error(error);
-     toast('No se pudieron cargar las prendas');
+     toast('No se pudieron cargar los productos');
      return;
    }
    const {data:suppliers,error:se}=await supabaseClient.from('suppliers').select('id,name').order('name');
@@ -325,15 +325,15 @@
        <div class="formgrid"><div class="field"><label>Nº factura / referencia</label><input name="purchase_number" value="${E(x.invoice_number||'')}"></div><div class="field"><label>Fecha</label><input name="purchase_date" type="date" value="${E(x.invoice_date||today())}" required></div></div>
        <div class="field"><label>Descripción</label><input name="description" value="${E(x.description||('Factura '+(x.supplier_name||'')))}" required></div>
        <div class="field"><label>Total factura €</label><input name="amount" type="number" step=".01" min="0" value="${N(x.total)}" required></div>
-       <div class="card" style="margin:8px 0"><b>Conceptos detectados</b><div class="muted" style="margin-top:4px">Asocia solo las líneas que correspondan a prendas de stock.</div>
+       <div class="card" style="margin:8px 0"><b>Conceptos detectados</b><div class="muted" style="margin-top:4px">Asocia solo las líneas que correspondan a productos de stock.</div>
          <div id="pciLines" style="display:grid;gap:10px;margin-top:10px">
            ${lines.map((l,i)=>{const mr=refMatches[i]; const src=lineSource(l); return `<div class="pciLine" data-line-index="${i}" style="border-top:1px solid #e6eaf0;padding-top:10px">
              <div style="font-weight:800">${E(l.description||('Concepto '+(i+1)))}</div>
              <div style="margin-top:5px;font-size:12px;${mr?'color:#027a48':'color:#b54708'}">${mr?'✅ Referencia reconocida · '+E(mr.provider_sku||mr.provider_reference||mr.provider_model_code||''):'⚠️ Referencia nueva'+(src.sku?' · '+E(src.sku):src.reference?' · '+E(src.reference):'')}</div>
              <div class="formgrid" style="margin-top:8px">
                <div class="field" data-item-search-row style="position:relative">
-                 <label>Prenda / variante</label>
-                 <input class="pciItemSearch" autocomplete="off" placeholder="Escribe modelo, talla o color…">
+                 <label>Producto / variante</label>
+                 <input class="pciItemSearch" autocomplete="off" placeholder="Escribe familia, modelo, variante o color…">
                  <input class="pciItem" type="hidden" value="">
                  <div class="pciItemResults" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:50;max-height:260px;overflow:auto;border:1px solid #d0d5dd;border-radius:10px;background:#fff;box-shadow:0 10px 24px rgba(0,0,0,.14)"></div>
                  <button type="button" class="pciClear secondary" style="margin-top:6px;padding:7px 10px">No añadir a stock</button>
