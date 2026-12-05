@@ -8,9 +8,9 @@ create table public.workshop_materials (
  color text not null default '',
  supplier_id uuid references public.suppliers(id),
  unit text not null check(unit in ('ud','hoja','cm','cm2','ml','g')),
- width_cm numeric check(width_cm>0),
- min_stock numeric not null default 0 check(min_stock>=0),
- unit_cost numeric check(unit_cost>=0),
+ width_cm numeric check(width_cm>0 and width_cm::text not in ('NaN','Infinity','-Infinity')),
+ min_stock numeric not null default 0 check(min_stock>=0 and min_stock::text not in ('NaN','Infinity','-Infinity')),
+ unit_cost numeric check(unit_cost>=0 and unit_cost::text not in ('NaN','Infinity','-Infinity')),
  location text not null default '',
  notes text not null default '',
  created_at timestamptz not null default now()
@@ -18,7 +18,7 @@ create table public.workshop_materials (
 create table public.workshop_material_movements (
  id uuid primary key default gen_random_uuid(),
  material_id uuid not null references public.workshop_materials(id),
- delta numeric not null check(delta<>0),
+ delta numeric not null check(delta<>0 and delta::text not in ('NaN','Infinity','-Infinity')),
  reason text not null check(length(trim(reason))>0),
  reference text not null default '',
  created_by uuid not null default auth.uid(),
@@ -26,8 +26,9 @@ create table public.workshop_material_movements (
 );
 alter table public.workshop_materials enable row level security;
 alter table public.workshop_material_movements enable row level security;
-revoke all on public.workshop_materials,public.workshop_material_movements from anon,authenticated;
-grant select,insert,update on public.workshop_materials to authenticated;
+revoke all on public.workshop_materials,public.workshop_material_movements from public,anon,authenticated;
+grant select,insert on public.workshop_materials to authenticated;
+grant update(name,family,color,supplier_id,width_cm,min_stock,unit_cost,location,notes) on public.workshop_materials to authenticated;
 grant select,insert on public.workshop_material_movements to authenticated;
 create policy workshop_material_access on public.workshop_materials for all to authenticated
 using (exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce((select auth.jwt())->>'email',''))))
