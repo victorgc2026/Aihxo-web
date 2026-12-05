@@ -17,7 +17,7 @@ grant select,insert,update on public.custom_order_stock_allocations to authentic
 create policy allocation_access on public.custom_order_stock_allocations for all to authenticated
 using (exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce((select auth.jwt())->>'email',''))))
 with check (exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce((select auth.jwt())->>'email',''))));
-create function aihxo_workshop_private.workshop_allocate_order_line(p_line uuid) returns text language plpgsql security definer set search_path='' as $
+create function aihxo_workshop_private.workshop_allocate_order_line(p_line uuid) returns text language plpgsql security definer set search_path='' as $$
 declare l public.custom_order_items%rowtype; o public.orders%rowtype; a public.custom_order_stock_allocations%rowtype; q integer;
 begin
  if auth.uid() is null or not exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce(auth.jwt()->>'email',''))) then raise exception 'Acceso no autorizado' using errcode='42501'; end if;
@@ -43,7 +43,7 @@ end $$;
 revoke all on function aihxo_workshop_private.workshop_allocate_order_line(uuid) from public,anon,authenticated;
 grant execute on function aihxo_workshop_private.workshop_allocate_order_line(uuid) to authenticated;
 create function public.workshop_allocate_order_line(p_line uuid) returns text language sql security invoker set search_path='' as $$ select aihxo_workshop_private.workshop_allocate_order_line(p_line) $$;
-create function aihxo_workshop_private.workshop_return_order_line(p_line uuid,p_reason text) returns text language plpgsql security definer set search_path='' as $
+create function aihxo_workshop_private.workshop_return_order_line(p_line uuid,p_reason text) returns text language plpgsql security definer set search_path='' as $$
 declare l public.custom_order_items%rowtype; a public.custom_order_stock_allocations%rowtype; q integer;
 begin
  if auth.uid() is null or not exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce(auth.jwt()->>'email',''))) then raise exception 'Acceso no autorizado' using errcode='42501'; end if;
