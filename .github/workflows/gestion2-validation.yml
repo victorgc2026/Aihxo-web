@@ -1,0 +1,34 @@
+name: Validación aislada Gestión 2
+on:
+  workflow_dispatch:
+  push:
+    branches: [gestion-2-taller]
+    paths: ['gestion/sql/**', 'gestion/tests/**', '.github/workflows/gestion2-validation.yml']
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: aihxo_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      PGPASSWORD: localtest
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: aihxo_test
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -v ON_ERROR_STOP=1 -f gestion/tests/workshop-fixture.sql
+      - run: |
+          for f in workshop-materials workshop-machines-recipes workshop-cricut-pieces custom-order-stock-link custom-order-allocation workshop-purchase-materials workshop-status-import; do
+            psql -v ON_ERROR_STOP=1 -f "gestion/sql/$f-proposal.sql"
+          done
+      - run: psql -v ON_ERROR_STOP=1 -f gestion/tests/workshop-assertions.sql
+      - run: |
+          for f in gestion/*-v2.js gestion/pedidos-personalizados.js gestion/stock-camisetas.js gestion/compras-recepcion-manual.js; do node --check "$f"; done
