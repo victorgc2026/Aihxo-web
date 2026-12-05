@@ -47,7 +47,7 @@ end $$;
 create index workshop_piece_material_idx on public.workshop_material_pieces(material_id);
 create index workshop_cut_project_idx on public.workshop_cricut_cuts(project_id);
 -- Reserve existing area, without adding stock again.
-create function aihxo_workshop_private.workshop_register_piece(p_material uuid,p_kind text,p_width numeric,p_length numeric) returns uuid language plpgsql security definer set search_path='' as $
+create function aihxo_workshop_private.workshop_register_piece(p_material uuid,p_kind text,p_width numeric,p_length numeric) returns uuid language plpgsql security definer set search_path='' as $$
 declare u text; q numeric; allocated numeric; result uuid;
 begin
  if auth.uid() is null or not exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce(auth.jwt()->>'email',''))) then raise exception 'Acceso no autorizado' using errcode='42501'; end if;
@@ -63,7 +63,7 @@ end $$;
 revoke all on function aihxo_workshop_private.workshop_register_piece(uuid,text,numeric,numeric) from public,anon,authenticated;
 grant execute on function aihxo_workshop_private.workshop_register_piece(uuid,text,numeric,numeric) to authenticated;
 create function public.workshop_register_piece(p_material uuid,p_kind text,p_width numeric,p_length numeric) returns uuid language sql security invoker set search_path='' as $$ select aihxo_workshop_private.workshop_register_piece(p_material,p_kind,p_width,p_length) $$;
-create function aihxo_workshop_private.workshop_record_cut(p_piece uuid,p_project uuid,p_width numeric,p_length numeric) returns uuid language plpgsql security definer set search_path='' as $
+create function aihxo_workshop_private.workshop_record_cut(p_piece uuid,p_project uuid,p_width numeric,p_length numeric) returns uuid language plpgsql security definer set search_path='' as $$
 declare p public.workshop_material_pieces%rowtype; mid uuid; result uuid;
 begin
  if auth.uid() is null or not exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce(auth.jwt()->>'email',''))) then raise exception 'Acceso no autorizado' using errcode='42501'; end if;
