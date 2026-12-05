@@ -1,0 +1,21 @@
+-- Synthetic schema only. No production data.
+create role anon nologin;
+create role authenticated nologin;
+create schema auth;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('email',current_setting('request.jwt.claim.email',true)) $$;
+grant usage on schema auth to authenticated,anon;
+create table public.aihxo_authorized_users(email text primary key,active boolean not null);
+insert into public.aihxo_authorized_users values('test@example.invalid',true);
+grant select on public.aihxo_authorized_users to authenticated;
+create table public.suppliers(id uuid primary key default gen_random_uuid());
+create table public.mug_models(id uuid primary key default gen_random_uuid());
+create table public.base_stock_items(id uuid primary key default gen_random_uuid(),quantity integer not null,active boolean default true,updated_at timestamptz);
+create table public.base_stock_movements(id uuid primary key default gen_random_uuid(),item_id uuid references public.base_stock_items(id),movement_type text,quantity_delta integer,previous_quantity integer,new_quantity integer,reason text,created_by uuid default auth.uid());
+create table public.orders(id uuid primary key default gen_random_uuid(),status text,base_stock_item_id uuid,base_stock_allocated boolean,order_lines jsonb);
+create table public.custom_order_items(id uuid primary key default gen_random_uuid(),order_id uuid references public.orders(id),mug_model_id uuid,quantity integer not null);
+create table public.purchases(id uuid primary key default gen_random_uuid());
+grant select on public.base_stock_items,public.orders,public.custom_order_items,public.purchases to authenticated;
+insert into public.base_stock_items(id,quantity) values('00000000-0000-0000-0000-000000000001',10);
+insert into public.orders(id,status) values('00000000-0000-0000-0000-000000000002','Pendiente');
+insert into public.purchases(id) values('00000000-0000-0000-0000-000000000003');
