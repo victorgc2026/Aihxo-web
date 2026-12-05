@@ -3,7 +3,7 @@
   const N=v=>Number(v||0);
   const E=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9/]+/g,' ').replace(/\s+/g,' ').trim();
-  const itemLabel=i=>`${i._virtual?'🆕 ':''}${i.supplier_model||i.supplier||'Prenda'} · ${i.size||''} · ${i.color||''}`;
+  const itemLabel=i=>`${i._virtual?'🆕 ':''}${i.garment_type?i.garment_type+' · ':''}${i.supplier_model||i.supplier||'Producto'} · ${i.size||''} · ${i.color||''}`;
 
   function bindRecoverySearch(root,items){
     root.querySelectorAll('.irrSearch').forEach(input=>{
@@ -108,7 +108,7 @@
     const items=typeof window.aihxoPurchaseStockOptions==='function'
       ? await window.aihxoPurchaseStockOptions()
       : (await supabaseClient.from('base_stock_items')
-          .select('id,supplier,supplier_model,size,color,unit_cost')
+          .select('id,supplier,supplier_model,size,color,unit_cost,garment_type')
           .order('supplier_model').order('size').order('color')).data||[];
 
     return await new Promise(resolve=>{
@@ -121,7 +121,7 @@
       modal.innerHTML=`<div style="background:#fff;color:#111;width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px;box-sizing:border-box">
         <h2 style="margin-top:0">📄 Líneas recuperadas de la factura</h2>
         <div style="color:#667085;margin-bottom:14px">
-          He encontrado ${raw.length} líneas de prendas en la factura. Revisa la asociación antes de añadirlas al stock.
+          He encontrado ${raw.length} líneas de productos en la factura. Revisa la asociación antes de añadirlas al stock.
         </div>
         <div id="invoiceRecoveredRows" style="display:grid;gap:12px">
           ${raw.map((line,idx)=>{
@@ -132,7 +132,7 @@
               <div style="font-weight:800;margin-bottom:8px">${E(line.description||('Línea '+(idx+1)))}</div>
               <div style="display:grid;grid-template-columns:minmax(0,1fr) 82px 95px;gap:7px;align-items:start">
                 <div style="position:relative">
-                  <input class="irrSearch" autocomplete="off" placeholder="Escribe modelo, talla o color…" value="${E((items||[]).find(i=>String(i.id)===String(guessed)) ? itemLabel((items||[]).find(i=>String(i.id)===String(guessed))) : '')}">
+                  <input class="irrSearch" autocomplete="off" placeholder="Escribe familia, modelo, variante o color…" value="${E((items||[]).find(i=>String(i.id)===String(guessed)) ? itemLabel((items||[]).find(i=>String(i.id)===String(guessed))) : '')}">
                   <input class="irrItem" type="hidden" value="${E(guessed)}">
                   <div class="irrResults" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;max-height:260px;overflow:auto;border:1px solid #d0d5dd;border-radius:10px;background:#fff;box-shadow:0 10px 24px rgba(0,0,0,.14)"></div>
                 </div>
