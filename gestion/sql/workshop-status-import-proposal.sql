@@ -18,7 +18,7 @@ grant select,insert,update on public.workshop_order_line_status to authenticated
 create policy workshop_status_access on public.workshop_order_line_status for all to authenticated
 using (exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce((select auth.jwt())->>'email',''))))
 with check (exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce((select auth.jwt())->>'email',''))));
-create function aihxo_workshop_private.workshop_import_line_status(p_order uuid,p_line uuid,p_job uuid,p_updated timestamptz,p_state text,p_result text,p_phases jsonb) returns text language plpgsql security definer set search_path='' as $
+create function aihxo_workshop_private.workshop_import_line_status(p_order uuid,p_line uuid,p_job uuid,p_updated timestamptz,p_state text,p_result text,p_phases jsonb) returns text language plpgsql security definer set search_path='' as $$
 declare old public.workshop_order_line_status%rowtype;
 begin
  if auth.uid() is null or not exists(select 1 from public.aihxo_authorized_users au where au.active and lower(au.email)=lower(coalesce(auth.jwt()->>'email',''))) then raise exception 'Acceso no autorizado' using errcode='42501'; end if;
