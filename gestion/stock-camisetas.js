@@ -25,7 +25,7 @@ window.renderStockCamisetas = async function () {
         </div>
 
         <button onclick="mostrarNuevaCamiseta()">
-          ＋ Nueva camiseta
+          ＋ Nuevo producto
         </button>
       </div>
 
@@ -128,7 +128,7 @@ window.cargarStockCamisetas = async function () {
         border-radius:14px;
       ">
         Todavía no hay camisetas registradas.<br><br>
-        Pulsa <b>＋ Nueva camiseta</b>.
+        Pulsa <b>＋ Nuevo producto</b>.
       </div>
     `;
     return;
@@ -326,7 +326,7 @@ window.mostrarNuevaCamiseta = function () {
   drawer.classList.remove("hidden");
 
   body.innerHTML = `
-    <h2>👕 Nueva camiseta base</h2>
+    <h2>👕 Nuevo producto base</h2>
 
     <div class="muted" style="margin-bottom:18px">
       Añade una referencia de stock por modelo, color y talla.
@@ -353,11 +353,19 @@ window.mostrarNuevaCamiseta = function () {
       </div>
 
       <div class="field">
-        <label>Tipo de prenda</label>
-        <select name="garment_type">
+        <label>Familia de producto</label>
+        <select name="garment_type" onchange="const f=this.form;if(!['Camiseta','Sudadera','Polo'].includes(this.value)){for(let i=1;i<=5;i++){const s=f.elements['size_'+i];if(s){s.value='';s.placeholder='Medida, capacidad o variante';}}}">
           <option value="Camiseta">Camiseta</option>
           <option value="Sudadera">Sudadera</option>
           <option value="Polo">Polo</option>
+          <option value="Cojín">Cojín</option>
+          <option value="Botella">Botella</option>
+          <option value="Termo">Termo</option>
+          <option value="Paraguas">Paraguas</option>
+          <option value="Puzle">Puzle</option>
+          <option value="Bolsa deportiva">Bolsa deportiva</option>
+          <option value="Tote bag">Tote bag</option>
+          <option value="Llavero">Llavero</option>
           <option value="Otro">Otro</option>
         </select>
       </div>
@@ -376,21 +384,11 @@ window.mostrarNuevaCamiseta = function () {
 
      <div class="field">
   <label>Color</label>
-  <select name="color" required>
-    <option value="">Selecciona color</option>
-    <option value="Blanco">Blanco</option>
-    <option value="Negro">Negro</option>
-    <option value="Arena">Arena</option>
-    <option value="Dark Grey">Dark Grey</option>
-    <option value="Lila">Lila</option>
-    <option value="Azul Marino">Azul Marino</option>
-    <option value="Verde Agua">Verde Agua</option>
-    
-  </select>
+  <input name="color" required placeholder="Color o acabado">
 </div>
 
 <div class="field">
-  <label>Tallas y stock inicial</label>
+  <label>Tallas, medidas o variantes y stock inicial</label>
 
   <div style="
     display:grid;
@@ -515,7 +513,7 @@ async function guardarNuevaCamiseta(e) {
   }
 
   if (!tallas.length) {
-    alert("Introduce al menos una talla.");
+    alert("Introduce al menos una talla, medida o variante.");
     return;
   }
 
@@ -625,7 +623,7 @@ if (!drawer || !body) {
 drawer.classList.remove("hidden");
 
   document.getElementById("drawerBody").innerHTML = `
-    <h2 style="margin-top:0">✏️ Editar camiseta base</h2>
+    <h2 style="margin-top:0">✏️ Editar producto base</h2>
 
     <form id="formEditarCamiseta">
 
@@ -648,11 +646,19 @@ drawer.classList.remove("hidden");
       </div>
 
       <div class="field">
-        <label>Tipo de prenda</label>
+        <label>Familia de producto</label>
         <select name="garment_type">
           <option value="Camiseta">Camiseta</option>
           <option value="Sudadera">Sudadera</option>
           <option value="Polo">Polo</option>
+          <option value="Cojín">Cojín</option>
+          <option value="Botella">Botella</option>
+          <option value="Termo">Termo</option>
+          <option value="Paraguas">Paraguas</option>
+          <option value="Puzle">Puzle</option>
+          <option value="Bolsa deportiva">Bolsa deportiva</option>
+          <option value="Tote bag">Tote bag</option>
+          <option value="Llavero">Llavero</option>
           <option value="Otro">Otro</option>
         </select>
       </div>
@@ -668,20 +674,11 @@ drawer.classList.remove("hidden");
 
      <div class="field">
   <label>Color</label>
-  <select name="color" required>
-    <option value="Blanco" ${item.color === 'Blanco' ? 'selected' : ''}>Blanco</option>
-    <option value="Negro" ${item.color === 'Negro' ? 'selected' : ''}>Negro</option>
-    <option value="Arena" ${item.color === 'Arena' ? 'selected' : ''}>Arena</option>
-    <option value="Dark Grey" ${item.color === 'Dark Grey' ? 'selected' : ''}>Dark Grey</option>
-    <option value="Lila" ${item.color === 'Lila' ? 'selected' : ''}>Lila</option>
-    <option value="Azul Marino" ${item.color === 'Azul Marino' ? 'selected' : ''}>Azul Marino</option>
-    <option value="Verde Agua" ${item.color === 'Verde Agua' ? 'selected' : ''}>Verde Agua</option>
-    
-  </select>
+  <input name="color" value="${escapeStock(item.color)}" required placeholder="Color o acabado">
 </div>
 
       <div class="field">
-        <label>Talla</label>
+        <label>Talla, medidas o variante</label>
         <input
           name="size"
           value="${escapeStock(item.size)}"
@@ -796,7 +793,7 @@ async function guardarEdicionCamiseta(e, id) {
   };
 
   if (!cambios.color || !cambios.size) {
-    alert("Color y talla son obligatorios.");
+    alert("Color y variante son obligatorios.");
     return;
   }
 
@@ -1231,6 +1228,8 @@ window.cargarFiltrosCamisetas = async function () {
    ========================================================= */
 
 window.actualizarTallasPorPublico = function (publico) {
+  const familia = document.querySelector("#formNuevaCamiseta [name=garment_type]")?.value;
+  if (familia && !["Camiseta","Sudadera","Polo"].includes(familia)) return;
 
   const tallas =
     publico === "Niño"
