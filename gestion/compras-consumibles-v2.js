@@ -1,0 +1,36 @@
+/* AIHXO: recepción de consumibles asociados a compras existentes. */
+(function(){
+'use strict';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const opt=(v,l)=>'<option value="'+esc(v)+'">'+esc(l)+'</option>';
+const fmt=v=>Number(v).toLocaleString('es-ES',{maximumFractionDigits:6});
+async function open(){
+ if(document.getElementById('aihxo-material-purchases'))return;
+ const root=document.createElement('section');root.id='aihxo-material-purchases';root.style.cssText='position:fixed;inset:0;z-index:2147482000;background:#07152f;color:white;overflow:auto;padding:20px;font:15px system-ui';
+ root.innerHTML='<div style="max-width:900px;margin:auto"><button id="mp-close">Cerrar</button><h1>Recepción de consumibles</h1><p>Vincula una línea de una compra existente. No crea gastos adicionales ni altera las líneas de productos en blanco.</p><p id="mp-status" role="status"></p><div id="mp-body"></div></div>';document.body.appendChild(root);root.querySelector('#mp-close').onclick=()=>root.remove();
+ const db=window.supabaseClient|| (typeof supabaseClient!=='undefined'?supabaseClient:null),status=root.querySelector('#mp-status'),body=root.querySelector('#mp-body');let purchases=[],materials=[],lines=[],chosen='';
+ async function load(){
+ status.textContent='Cargando…';body.innerHTML='';
+ try{if(!db)throw Error('Conexión no disponible');const results=await Promise.all([db.from('purchases').select('id,purchase_number,description,purchase_date,status').order('purchase_date',{ascending:false}),db.from('workshop_materials').select('id,sku,name,color,unit,width_cm').order('name'),db.from('workshop_purchase_material_lines').select('*').order('created_at',{ascending:false})]);const err=results.find(x=>x.error);if(err)throw err.error;[purchases,materials,lines]=results.map(x=>x.data||[]);render();status.textContent='Datos cargados.';return true;}catch(e){status.textContent='No se pudo cargar: '+e.message;return false;}
+ }
+ function render(){
+ const materialLabel=m=>[m.name,m.color,m.sku,m.unit].filter(Boolean).join(' · ');
+ body.innerHTML='<label>Compra existente <select id="mp-purchase">'+opt('','Selecciona una factura')+purchases.map(p=>opt(p.id,[p.purchase_date,p.purchase_number,p.description,p.status].filter(Boolean).join(' · '))).join('')+'</select></label><div id="mp-lines"></div>';
+ const selector=body.querySelector('#mp-purchase');selector.value=chosen;selector.onchange=()=>{chosen=selector.value;renderLines();};
+ function renderLines(){
+ const host=body.querySelector('#mp-lines');if(!chosen){host.innerHTML='<p>Selecciona una compra.</p>';return;}
+ host.innerHTML='<details><summary>Vincular consumible de la factura</summary><form id="mp-form" style="display:grid;gap:12px;padding:12px 0"><label>Identificador único de línea de factura <input name="invoice_line_ref" required placeholder="Ej. Línea 3"></label><label>Material <select name="material_id" required>'+opt('','Seleccionar')+materials.map(m=>opt(m.id,materialLabel(m))).join('')+'</select></label><label>Cantidad de paquetes, rollos o unidades comprados <input name="packs" type="number" min="0.000001" step="any" value="1" required></label><label>Modo de conversión <select name="mode">'+opt('direct','Cantidad de inventario por paquete')+opt('area','Superficie rectangular (cm²)')+'</select></label><div data-direct><label>Unidades de inventario por paquete <input name="per" type="number" min="0.000001" step="any" value="1"></label></div><div data-area hidden><label>Ancho (cm) <input name="width" type="number" min="0.000001" step="any"></label><label>Largo (cm) <input name="length" type="number" min="0.000001" step="any"></label></div><label>Coste total de esta línea (€), opcional <input name="total_cost" type="number" min="0" step="0.01"></label><p data-preview role="status"></p><button type="submit">Guardar línea pendiente de recibir</button></form></details><h2>Consumibles de esta compra</h2>'+lines.filter(l=>l.purchase_id===chosen).map(l=>{const m=materials.find(x=>x.id===l.material_id),done=Number(l.received_quantity)>=Number(l.ordered_quantity);return '<article style="border:1px solid #64748b;border-radius:10px;padding:12px;margin:10px 0"><strong>'+esc(m?materialLabel(m):'Material')+'</strong><p>Línea '+esc(l.invoice_line_ref)+' · '+fmt(l.received_quantity)+' / '+fmt(l.ordered_quantity)+' '+esc(m?.unit||'')+'</p><p>'+ (l.total_cost==null?'Coste sin indicar':'Coste línea: '+fmt(l.total_cost)+' €')+'</p>'+(done?'Recibido':'<button type="button" data-receive="'+esc(l.id)+'">Recibir cantidad pendiente</button>')+'</article>';}).join('');
+ const form=host.querySelector('#mp-form'),preview=form.querySelector('[data-preview]');
+ function conversion(){const f=new FormData(form),m=materials.find(x=>x.id===f.get('material_id')),area=f.get('mode')==='area',packs=Number(f.get('packs')),per=area?Number(f.get('width'))*Number(f.get('length')):Number(f.get('per')),q=packs*per;return {f,m,area,q,valid:!!m&&Number.isFinite(q)&&q>0&&(!area||m.unit==='cm2')&&(!['ud','hoja'].includes(m.unit)||Number.isInteger(q))};}
+ function update(){const x=conversion();form.querySelector('[data-direct]').hidden=x.area;form.querySelector('[data-area]').hidden=!x.area;for(const k of ['width','length'])form.elements[k].disabled=!x.area;form.elements.per.disabled=x.area;preview.textContent=x.valid?'Entrada prevista: '+fmt(x.q)+' '+x.m.unit:'Selecciona un material e introduce una conversión válida.';form.querySelector('button').disabled=!x.valid;}
+ form.oninput=update;form.onchange=update;update();
+ form.onsubmit=async e=>{e.preventDefault();const x=conversion();if(!x.valid)return;const b=form.querySelector('button');b.disabled=true;try{const r=await db.from('workshop_purchase_material_lines').insert({purchase_id:chosen,material_id:x.m.id,invoice_line_ref:String(x.f.get('invoice_line_ref')).trim(),ordered_quantity:x.q,total_cost:x.f.get('total_cost')===''?null:Number(x.f.get('total_cost'))}).select('id').single();if(r.error)throw r.error;if(await load())status.textContent='Línea guardada; todavía no se ha incrementado el stock.';}catch(err){status.textContent='No se pudo guardar: '+err.message;b.disabled=false;}};
+ host.querySelectorAll('[data-receive]').forEach(b=>b.onclick=async()=>{if(b.disabled||!confirm('¿Confirmas que has recibido toda la cantidad pendiente de esta línea?'))return;b.disabled=true;try{const r=await db.rpc('workshop_receive_material_line',{p_line:b.dataset.receive});if(r.error)throw r.error;if(await load())status.textContent=String(r.data);}catch(e){status.textContent='No se pudo recibir: '+e.message;b.disabled=false;}});
+ }
+ renderLines();
+ }
+ await load();
+}
+function inject(){const nav=document.getElementById('nav');if(!nav||document.getElementById('aihxo-material-purchases-nav'))return;const b=document.createElement('button');b.id='aihxo-material-purchases-nav';b.type='button';b.textContent='Recepción de consumibles';b.onclick=open;nav.appendChild(b);}
+new MutationObserver(inject).observe(document.documentElement,{childList:true,subtree:true});inject();
+})();
