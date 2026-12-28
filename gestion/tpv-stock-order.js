@@ -19,10 +19,10 @@
         <div class="tpv-hero stock-hero">
           <div>
             <div class="tpv-eyebrow">ALMACÉN</div>
-            <h2>Stock de prendas base</h2>
-            <p>Vista rápida por modelo, color y talla.</p>
+            <h2>Stock de artículos base</h2>
+            <p>Camisetas, sudaderas, balones, puzles y otros artículos por modelo, color y medida.</p>
           </div>
-          <button class="primary tpv-main-action" onclick="mostrarNuevaCamiseta()">＋ Nueva prenda</button>
+          <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="primary tpv-main-action" onclick="window.aihxoNewBaseArticle()">＋ Nuevo artículo base</button><button class="secondary" onclick="mostrarNuevaCamiseta()">Alta textil clásica</button></div>
         </div>
 
         <div id="resumenStockCamisetas" class="tpv-metrics"></div>
@@ -32,9 +32,9 @@
             <span>⌕</span>
             <input id="stockMatrixSearch" placeholder="Buscar modelo, proveedor o color…" oninput="cargarStockCamisetas()">
           </div>
-          <select id="filtroModeloCamisetas" onchange="cargarStockCamisetas()"><option value="">Todos los modelos</option></select>
+          <select id="filtroFamiliaArticulos" onchange="cargarStockCamisetas()"><option value="">Todas las familias</option><option value="Camiseta">Camiseta</option><option value="Sudadera">Sudadera</option><option value="Taza">Taza</option><option value="Balón">Balón</option><option value="Bola de Navidad">Bola de Navidad</option><option value="Paraguas">Paraguas</option><option value="Puzle">Puzle</option><option value="Cojín">Cojín</option><option value="Botella">Botella</option><option value="Termo">Termo</option><option value="Tote bag">Tote bag</option><option value="Polo">Polo</option><option value="Otro">Otro</option></select><select id="filtroModeloCamisetas" onchange="cargarStockCamisetas()"><option value="">Todos los modelos</option></select>
           <select id="filtroColorCamisetas" onchange="cargarStockCamisetas()"><option value="">Todos los colores</option></select>
-          <select id="filtroTallaCamisetas" onchange="cargarStockCamisetas()"><option value="">Todas las tallas</option></select>
+          <select id="filtroTallaCamisetas" onchange="cargarStockCamisetas()"><option value="">Todas las tallas / medidas</option></select>
         </div>
 
         <div id="listaStockCamisetas" class="stock-matrix-list">
@@ -54,6 +54,7 @@
     const search=low(document.getElementById('stockMatrixSearch')?.value||'');
 
     let q=supabaseClient.from('base_stock_items').select('*').order('supplier_model').order('color').order('size');
+    const family=document.getElementById('filtroFamiliaArticulos')?.value||'';if(family)q=q.eq('garment_type',family);
     if(modelo)q=q.eq('supplier_model',modelo);
     if(color)q=q.eq('color',color);
     if(talla)q=q.eq('size',talla);
@@ -65,7 +66,7 @@
       items=items.filter(x=>[x.supplier,x.supplier_model,x.garment_type,x.audience,x.color,x.size].join(' ').toLowerCase().includes(search));
     }
     window.pintarResumenCamisetas?.(items);
-    if(!items.length){holder.innerHTML='<div class="tpv-empty">No hay prendas que coincidan con los filtros.</div>';return}
+    if(!items.length){holder.innerHTML='<div class="tpv-empty">No hay artículos que coincidan con los filtros.</div>';return}
 
     const groups={};
     items.forEach(x=>{
@@ -145,7 +146,7 @@
         <button class="tpv-action positive" onclick="closeDrawer();movimientoCamiseta('${id}','entrada',${qty})"><span>＋</span><b>Entrada</b><small>Añadir unidades</small></button>
         <button class="tpv-action negative" onclick="closeDrawer();movimientoCamiseta('${id}','salida',${qty})"><span>−</span><b>Salida</b><small>Retirar unidades</small></button>
         <button class="tpv-action" onclick="closeDrawer();ajustarCamiseta('${id}',${qty})"><span>↕</span><b>Ajustar</b><small>Fijar cantidad</small></button>
-        <button class="tpv-action" onclick="editarCamiseta('${id}')"><span>✎</span><b>Editar</b><small>Ficha de prenda</small></button>
+        <button class="tpv-action" onclick="editarCamiseta('${id}')"><span>✎</span><b>Editar</b><small>Ficha del artículo</small></button>
       </div>
       <button class="secondary" style="width:100%;margin-top:14px" onclick="verHistorialCamiseta('${id}')">📋 Ver historial de movimientos</button>`;
   };

@@ -124,7 +124,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="secondary" onclick="gestionarModelosPersonalizados()">👕 Modelos</button>
-            <button class="primary" onclick="window.orderForm()">＋ Nuevo pedido multiproducto</button><button class="secondary" onclick="nuevoPedidoPersonalizado()">Alta clásica (tazas / prendas)</button>
+            <button class="primary" onclick="window.orderForm()">＋ Nuevo pedido multiproducto</button><button class="secondary" onclick="window.orderForm(true)">＋ Nuevo artículo base</button><button class="secondary" onclick="nuevoPedidoPersonalizado()">Alta clásica (tazas / prendas)</button>
           </div>
         </div>
         <div class="grid kpis" id="customOrderKpis"></div>

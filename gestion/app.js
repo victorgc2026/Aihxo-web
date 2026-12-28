@@ -275,7 +275,7 @@ c.innerHTML=`
   </div>
 `;
 }
-function ordersView(c){c.innerHTML=`<div class="page"><div class="section"><div><h2>Pedidos</h2><div class="muted">${orders.length} pedidos</div></div><button class="primary" onclick="window.orderForm()">＋ Nuevo pedido</button></div><div class="card"><input class="search" id="oq" placeholder="Buscar..." oninput="drawOrders()"><div id="orderTable"></div></div></div>`;drawOrders()}
+function ordersView(c){c.innerHTML=`<div class="page"><div class="section"><div><h2>Pedidos</h2><div class="muted">${orders.length} pedidos</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" onclick="window.orderForm()">＋ Nuevo pedido</button><button class="secondary" onclick="window.orderForm(true)">＋ Nuevo artículo base</button></div></div><div class="card"><input class="search" id="oq" placeholder="Buscar..." oninput="drawOrders()"><div id="orderTable"></div></div></div>`;drawOrders()}
 function drawOrders(){
   const q = ($('#oq')?.value || '').toLowerCase();
 
@@ -1533,6 +1533,7 @@ function stockHub(c){
             Control de existencias de AIHXO
           </div>
         </div>
+        <button class="primary" onclick="window.aihxoNewBaseArticle()">＋ Nuevo artículo base</button>
       </div>
 
       <div class="grid two">
@@ -1548,10 +1549,10 @@ function stockHub(c){
         >
           <div style="font-size:34px;margin-bottom:10px;">👕</div>
           <div style="font-size:19px;font-weight:900;">
-            Camisetas base
+            Artículos base
           </div>
           <div class="muted" style="margin-top:6px;">
-            Camisetas compradas a proveedores por talla y color
+            Camisetas, sudaderas, balones, puzles, paraguas y otros materiales personalizables
           </div>
         </button>
 
