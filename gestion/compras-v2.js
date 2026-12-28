@@ -169,6 +169,28 @@
    });
  }
 
+  async function renderMaterialNeeds(c,ps){
+   const el=c.querySelector('#aihxoNeedsV2');if(!el)return;
+   try{
+     const [ors,lns,sts]=await Promise.all([
+       supabaseClient.from('orders').select('id,order_number,status,base_stock_item_id,base_stock_quantity,base_stock_allocated,order_lines,production_status'),
+       supabaseClient.from('purchase_lines').select('purchase_id,item_id,ordered_quantity,received_quantity'),
+       supabaseClient.from('base_stock_items').select('id,supplier,supplier_model,garment_type,size,color,quantity,reserved_quantity')
+     ]);
+     if(ors.error||lns.error||sts.error)throw ors.error||lns.error||sts.error;
+     if(!el.isConnected)return;
+     const byId=Object.fromEntries((sts.data||[]).map(i=>[i.id,i]));const demand=new Map(),incoming=new Map();
+     const add=(id,qty,o)=>{if(!id||qty<=0)return;const d=demand.get(id)||{id,qty:0,orders:new Set()};d.qty+=qty;d.orders.add(o.order_number);demand.set(id,d)};
+     const terminal=s=>['cancelado','cancelada','entregado','enviado'].includes(String(s||'').trim().toLowerCase());
+     for(const o of ors.data||[]){if(o.base_stock_allocated||terminal(o.status))continue;const ls=Array.isArray(o.order_lines)?o.order_lines:[];if(ls.length){for(const l of ls)add(l.item_id,Math.max(0,N(l.quantity)-N(l.allocated_quantity??(l.allocated?l.quantity:0))),o)}else if(String(o.production_status||'').toLowerCase()==='pendiente llegada')add(o.base_stock_item_id,N(o.base_stock_quantity),o)}
+     const inFlight=new Set(ps.filter(p=>!['recibido','recibida','completado','completada','cancelado','cancelada'].includes(String(p.status||'').trim().toLowerCase())).map(p=>p.id));
+     for(const l of lns.data||[]){if(inFlight.has(l.purchase_id))incoming.set(l.item_id,N(incoming.get(l.item_id))+Math.max(0,N(l.ordered_quantity)-N(l.received_quantity)))}
+     const needs=[...demand.values()].map(d=>{const i=byId[d.id]||{},free=Math.max(0,N(i.quantity)-N(i.reserved_quantity)),inbound=N(incoming.get(d.id));return {...d,i,free,inbound,toBuy:Math.max(0,d.qty-free-inbound)}}).sort((a,b)=>String(a.i.supplier||'').localeCompare(String(b.i.supplier||''),'es')||String(a.i.supplier_model||'').localeCompare(String(b.i.supplier_model||''),'es'));
+     el.innerHTML=`<div class="section"><div><h3>Material pendiente de pedidos</h3><div class="muted">Necesidades agrupadas por referencia, descontando existencias libres y compras en camino.</div></div><button id="regularizeStockV2" type="button" class="secondary">Regularizar existencias</button></div><div id="regStockStatus" role="status"></div>${needs.length?`<div class="table-wrap"><table><thead><tr><th>Referencia y proveedor</th><th>Pendientes</th><th>Disponibles</th><th>En camino</th><th>Por comprar</th></tr></thead><tbody>${needs.map(d=>`<tr><td><b>${E(d.i.garment_type||'Artículo')} · ${E(d.i.supplier_model||'Referencia')}</b><div class="muted">${E(d.i.supplier||'Sin proveedor')} · ${E(d.i.size||'')} · ${E(d.i.color||'')}</div><div class="muted">${E([...d.orders].join(', '))}</div></td><td>${d.qty}</td><td>${d.free}</td><td>${d.inbound}</td><td><b>${d.toBuy}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">No hay pedidos pendientes de materiales.</div>'}`;
+     el.querySelector('#regularizeStockV2').onclick=async e=>{const btn=e.currentTarget,notice=el.querySelector('#regStockStatus');btn.disabled=true;notice.textContent='Comprobando existencias…';try{const {data,error}=await supabaseClient.rpc('regularize_multiproduct_stock');if(error)throw error;await loadAll();toast(`${N(data.assigned)} unidades asignadas · ${N(data.orders_ready)} pedidos completos`);await window.comprasView(c)}catch(err){notice.textContent=E(err.message);btn.disabled=false}};
+   }catch(error){if(el.isConnected)el.textContent='No se pudieron cargar las necesidades: '+(error.message||'Error desconocido')}
+ }
+
  async function loadBasic(c){
    c.innerHTML='<div class="page"><div class="card">⏳ Cargando compras…</div></div>';
    try{
@@ -200,6 +222,7 @@
          ${kpi('Importe',EUR(total),'histórico')}
          ${kpi('Pendientes',pending.length,'por recibir')}
        </div>
+       <div id="aihxoNeedsV2" class="card" style="margin-top:14px">Cargando necesidades de material…</div>
        <div style="display:grid;gap:12px;margin-top:14px">
        ${ps.length?ps.map(p=>`<div class="card" style="padding:16px">
           <div class="section">
@@ -211,7 +234,7 @@
             <div style="text-align:right"><b>${EUR(p.amount)}</b><div class="muted">${E(p.status||'')}</div></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-            <button type="button" class="secondary p2Lines" data-id="${p.id}">📦 Ver / editar prendas</button>
+            <button type="button" class="secondary p2Lines" data-id="${p.id}">📦 Ver / editar artículos</button>
             ${!['recibido','recibida','completado','completada'].includes(String(p.status||'').toLowerCase())?
               `<button type="button" class="primary p2Receive" data-id="${p.id}">✅ Recibir compra</button>`:''}
           </div>
@@ -220,6 +243,7 @@
      </div>`;
 
      window._aihxoSuppliers=suppliers;
+     await renderMaterialNeeds(c,ps);
      c.querySelector('#p2New')?.addEventListener('click',()=>window.nuevaCompra?.());
      c.querySelector('#p2Suppliers')?.addEventListener('click',()=>window.aihxoGestionProveedores?.());
      c.querySelector('#p2Import')?.addEventListener('click',()=>window.importarFacturaCompra?.());
@@ -262,7 +286,7 @@
    purchaseInvoiceFile=null;purchaseInvoiceData=null;
    const b=purchaseDrawer();if(!b)return;
    b.innerHTML=`<h2>📄 Importar factura de proveedor</h2>
-     <p class="muted">Sube una foto o PDF. AIHXO leerá proveedor, número, fecha, total y conceptos. Después podrás asociar cada línea a una prenda concreta antes de guardar.</p>
+     <p class="muted">Sube una foto o PDF. AIHXO leerá proveedor, número, fecha, total y conceptos. Después podrás asociar cada línea a un artículo concreto antes de guardar.</p>
      <div style="display:grid;gap:10px;margin-top:16px">
        <button class="primary" type="button" id="pciCameraBtn">📷 Hacer foto</button>
        <button class="secondary" type="button" id="pciFileBtn">📁 Elegir imagen o PDF</button>
@@ -307,7 +331,7 @@
      }
    }catch(error){
      console.error(error);
-     toast('No se pudieron cargar las prendas');
+     toast('No se pudieron cargar los artículos');
      return;
    }
    const {data:suppliers,error:se}=await supabaseClient.from('suppliers').select('id,name').order('name');

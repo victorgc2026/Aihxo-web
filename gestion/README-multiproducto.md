@@ -22,4 +22,4 @@
 5. Tras validar, autorizar la migración en producción y actualizar el frontend. Si falla antes de permitir pedidos v2, restaurar la versión anterior de receive_stock_batch y retirar las funciones/triggers v2; después de registrar pedidos v2, no retirar el soporte a sus reservas sin conciliar sus líneas.
 
 ## Tests locales
-En gestion/tests-multiproducto: npm ci && npm test. Los tests usan PGlite (esquema sintético y datos ficticios) y jsdom para la lógica del formulario, sin depender de Supabase ni de usuarios reales. No equivalen a probar RLS ni la interfaz completa en producción.
+En gestion/tests-multiproducto: npm ci && npm test. Los tests usan PGlite (esquema sintético y datos ficticios) y jsdom para la lógica del formulario, sin depender de Supabase ni de usuarios reales. Ensayo adicional: réplica local del esquema, índices, triggers y políticas RLS reales (sin datos de producción, con identidades ficticias). Se validaron también las vistas finales de Compras y Producción que reemplazaban a módulos antiguos. No equivale a crear una rama gestionada de Supabase ni a navegar con una cuenta real.

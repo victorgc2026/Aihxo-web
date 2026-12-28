@@ -17,7 +17,11 @@ begin
  else
  update public.garments set sizes=case when sizes @> jsonb_build_array(btrim(p_size)) then sizes else sizes||jsonb_build_array(btrim(p_size)) end, colors=case when colors @> jsonb_build_array(btrim(p_color)) then colors else colors||jsonb_build_array(btrim(p_color)) end where id=g.id;
  end if;
- select * into s from public.base_stock_items where garment_id=g.id and lower(btrim(size))=lower(btrim(p_size)) and lower(btrim(color))=lower(btrim(p_color)) order by created_at limit 1;
+ select * into s from public.base_stock_items
+ where lower(btrim(size))=lower(btrim(p_size))
+ and (case when lower(btrim(color)) in ('blanco','blanca','white-100') then 'white-100' when lower(btrim(color)) in ('negro','black-200') then 'black-200' else lower(btrim(color)) end)=(case when lower(btrim(p_color)) in ('blanco','blanca','white-100') then 'white-100' when lower(btrim(p_color)) in ('negro','black-200') then 'black-200' else lower(btrim(p_color)) end)
+ and (garment_id=g.id or (garment_id is null and lower(btrim(garment_type))=lower(btrim(coalesce(g.garment_type,'Camiseta'))) and lower(btrim(supplier))=lower(btrim(g.manufacturer)) and lower(btrim(supplier_model))=lower(btrim(g.model)) and lower(btrim(audience))=lower(btrim(coalesce(g.audience,'Unisex')))))
+ order by active desc,case when garment_id=g.id then 0 else 1 end,created_at limit 1;
  if not found then
  insert into public.base_stock_items(garment_id,garment_type,supplier,supplier_model,audience,size,color,unit_cost,quantity) values(g.id,coalesce(g.garment_type,'Camiseta'),g.manufacturer,g.model,coalesce(g.audience,'Unisex'),btrim(p_size),btrim(p_color),p_cost,0) returning * into s;
  end if;
@@ -355,7 +359,8 @@ BEGIN
     RAISE EXCEPTION 'Crea un nuevo pedido para reactivar un encargo cancelado';
   END IF;
   IF lower(NEW.status)='cancelado' AND lower(OLD.status)<>'cancelado'
-     AND lower(OLD.production_status) IN ('pendiente llegada','pendiente','diseño','dtf','lista para planchar') THEN
+     AND lower(OLD.production_status) IN ('pendiente llegada','pendiente','diseño','dtf','lista para planchar')
+     AND lower(OLD.status) NOT IN ('en producción','en produccion','terminado','preparado','enviado','entregado') THEN
     PERFORM id FROM public.base_stock_items WHERE id IN (SELECT (l->>'item_id')::uuid FROM jsonb_array_elements(OLD.order_lines) l WHERE l->>'item_id' IS NOT NULL) ORDER BY id FOR UPDATE;
     FOR line IN SELECT * FROM jsonb_array_elements(OLD.order_lines) LOOP
       qty:=coalesce((line->>'allocated_quantity')::integer,0);item:=(line->>'item_id')::uuid;
