@@ -120,11 +120,11 @@
         <div class="section">
           <div>
             <h2>🧵 Pedidos personalizados</h2>
-            <div class="muted">Pedidos a medida con varios artículos, modelos, tallas, colores y archivos.</div>
+            <div class="muted">Historial de encargos clásicos. Usa el nuevo pedido multiproducto para registrar materiales pendientes; después aparecerá en Pedidos.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="secondary" onclick="gestionarModelosPersonalizados()">👕 Modelos</button>
-            <button class="primary" onclick="nuevoPedidoPersonalizado()">＋ Nuevo pedido</button>
+            <button class="primary" onclick="window.orderForm()">＋ Nuevo pedido multiproducto</button><button class="secondary" onclick="nuevoPedidoPersonalizado()">Alta clásica (tazas / prendas)</button>
           </div>
         </div>
         <div class="grid kpis" id="customOrderKpis"></div>
