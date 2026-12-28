@@ -18,9 +18,9 @@ window.renderStockCamisetas = async function () {
         flex-wrap:wrap;
       ">
         <div>
-          <h2 style="margin:0">👕 Stock de camisetas</h2>
+          <h2 style="margin:0">📦 Stock de artículos base</h2>
           <div style="opacity:.7;margin-top:4px">
-            Inventario de prendas base
+            Inventario de artículos base
           </div>
         </div>
 
@@ -44,6 +44,10 @@ window.renderStockCamisetas = async function () {
         gap:8px;
         margin-bottom:15px;
       ">
+        <select id="filtroFamiliaArticulos" onchange="cargarStockCamisetas()">
+          <option value="">Todas las familias</option>
+          <option value="Camiseta">Camiseta</option><option value="Sudadera">Sudadera</option><option value="Taza">Taza</option><option value="Balón">Balón</option><option value="Bola de Navidad">Bola de Navidad</option><option value="Paraguas">Paraguas</option><option value="Puzle">Puzle</option><option value="Cojín">Cojín</option><option value="Botella">Botella</option><option value="Termo">Termo</option><option value="Tote bag">Tote bag</option><option value="Polo">Polo</option><option value="Otro">Otro</option>
+        </select>
         <select id="filtroModeloCamisetas"
                 onchange="cargarStockCamisetas()">
           <option value="">Todos los modelos</option>
@@ -56,7 +60,7 @@ window.renderStockCamisetas = async function () {
 
         <select id="filtroTallaCamisetas"
                 onchange="cargarStockCamisetas()">
-          <option value="">Todas las tallas</option>
+          <option value="">Todas las tallas / medidas</option>
         </select>
       </div>
 
@@ -101,6 +105,8 @@ window.cargarStockCamisetas = async function () {
     .order("color")
     .order("size");
 
+  const family=document.getElementById("filtroFamiliaArticulos")?.value||"";
+  if(family) consulta=consulta.eq("garment_type",family);
   if (modelo) consulta = consulta.eq("supplier_model", modelo);
   if (color) consulta = consulta.eq("color", color);
   if (talla) consulta = consulta.eq("size", talla);
@@ -127,7 +133,7 @@ window.cargarStockCamisetas = async function () {
         border:1px solid rgba(255,255,255,.12);
         border-radius:14px;
       ">
-        Todavía no hay camisetas registradas.<br><br>
+        Todavía no hay artículos registrados.<br><br>
         Pulsa <b>＋ Nueva camiseta</b>.
       </div>
     `;
@@ -137,6 +143,7 @@ window.cargarStockCamisetas = async function () {
   contenedor.innerHTML = items.map(item => {
 
     const stock = Number(item.quantity || 0);
+    const pending=(typeof orders!=='undefined'?orders:[]).filter(o=>!o.base_stock_allocated&&!['cancelado','entregado','enviado'].includes(String(o.status||'').toLowerCase())).reduce((sum,o)=>sum+(o.order_lines||[]).filter(l=>l.item_id===item.id).reduce((a,l)=>a+Math.max(0,Number(l.quantity||0)-Number(l.allocated_quantity??(l.allocated?l.quantity:0))),0),0);
     const minimo = Number(item.min_stock ?? 3);
 
     let estado = "🟢";
@@ -180,7 +187,7 @@ window.cargarStockCamisetas = async function () {
             </div>
 
             <div style="opacity:.7;margin-top:3px">
-              ${escapeStock(item.audience || "Unisex")}
+              ${escapeStock(item.audience || "Unisex")}${pending?` · <b>${pending} pendientes para pedidos</b>`:""}
             </div>
           </div>
 
@@ -358,6 +365,15 @@ window.mostrarNuevaCamiseta = function () {
           <option value="Camiseta">Camiseta</option>
           <option value="Sudadera">Sudadera</option>
           <option value="Polo">Polo</option>
+          <option value="Taza">Taza</option>
+          <option value="Balón">Balón</option>
+          <option value="Bola de Navidad">Bola de Navidad</option>
+          <option value="Paraguas">Paraguas</option>
+          <option value="Puzle">Puzle</option>
+          <option value="Cojín">Cojín</option>
+          <option value="Botella">Botella</option>
+          <option value="Termo">Termo</option>
+          <option value="Tote bag">Tote bag</option>
           <option value="Otro">Otro</option>
         </select>
       </div>
@@ -653,6 +669,15 @@ drawer.classList.remove("hidden");
           <option value="Camiseta">Camiseta</option>
           <option value="Sudadera">Sudadera</option>
           <option value="Polo">Polo</option>
+          <option value="Taza">Taza</option>
+          <option value="Balón">Balón</option>
+          <option value="Bola de Navidad">Bola de Navidad</option>
+          <option value="Paraguas">Paraguas</option>
+          <option value="Puzle">Puzle</option>
+          <option value="Cojín">Cojín</option>
+          <option value="Botella">Botella</option>
+          <option value="Termo">Termo</option>
+          <option value="Tote bag">Tote bag</option>
           <option value="Otro">Otro</option>
         </select>
       </div>
@@ -738,9 +763,11 @@ drawer.classList.remove("hidden");
   const formulario =
     document.getElementById("formEditarCamiseta");
 
-  formulario.elements.garment_type.value =
-    item.garment_type || "Camiseta";
+  if (![...formulario.elements.garment_type.options].some(o=>o.value===item.garment_type) && item.garment_type) formulario.elements.garment_type.add(new Option(item.garment_type,item.garment_type));
+  formulario.elements.garment_type.value = item.garment_type || "Camiseta";
 
+  if (![...formulario.elements.color.options].some(o=>o.value===item.color) && item.color) formulario.elements.color.add(new Option(item.color,item.color));
+  formulario.elements.color.value=item.color;
   formulario.elements.audience.value =
     item.audience || "Unisex";
 

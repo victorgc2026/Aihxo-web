@@ -217,12 +217,21 @@
         </div>
 
         <div class="field">
-          <label>Tipo de prenda</label>
+          <label>Familia de producto</label>
           <select id="pbTipo">
             <option value="Camiseta">Camiseta</option>
             <option value="Sudadera">Sudadera</option>
             <option value="Polo">Polo</option>
             <option value="Tote bag">Tote bag</option>
+            <option value="Taza">Taza</option>
+          <option value="Balón">Balón</option>
+          <option value="Bola de Navidad">Bola de Navidad</option>
+          <option value="Paraguas">Paraguas</option>
+          <option value="Puzle">Puzle</option>
+          <option value="Cojín">Cojín</option>
+          <option value="Botella">Botella</option>
+          <option value="Termo">Termo</option>
+          <option value="Tote bag">Tote bag</option>
             <option value="Otro">Otro</option>
           </select>
         </div>
@@ -450,7 +459,7 @@ window.editarPrendaBase = async function (id) {
       </div>
 
       <div class="field">
-  <label>Tipo de prenda</label>
+  <label>Familia de producto</label>
   <select id="pbEditTipo">
     <option value="">Seleccionar</option>
     <option value="Camiseta" ${String(prenda.garment_type || '').toLowerCase() === 'camiseta' ? 'selected' : ''}>
@@ -462,6 +471,7 @@ window.editarPrendaBase = async function (id) {
     <option value="Tote bag" ${String(prenda.garment_type || '').toLowerCase() === 'tote bag' ? 'selected' : ''}>
       Tote bag
     </option>
+    ${['Polo','Taza','Balón','Bola de Navidad','Paraguas','Puzle','Cojín','Botella','Termo','Otro',prenda.garment_type].filter((v,i,a)=>v&&!['Camiseta','Sudadera','Tote bag'].includes(v)&&a.indexOf(v)===i).map(v=>`<option value="${escPB(v)}" ${prenda.garment_type===v?'selected':''}>${escPB(v)}</option>`).join('')}
   </select>
 </div>
 
